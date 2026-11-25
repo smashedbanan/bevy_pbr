@@ -6,7 +6,8 @@ struct StandardMaterial {
     attenuation_color: vec4<f32>,
     uv_transform: mat3x3<f32>,
     reflectance: vec3<f32>,
-    // emm: the environment map's and the ambient's specular F0; keep in order with the Rust uniform.
+    // emm: the reflectance, not the F0 (0.16 × it²), of the environment map and the ambient's
+    // specular; keep in order with the Rust uniform.
     environment_reflectance: vec3<f32>,
     perceptual_roughness: f32,
     metallic: f32,

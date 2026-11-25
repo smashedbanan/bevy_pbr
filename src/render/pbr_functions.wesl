@@ -415,15 +415,6 @@ fn apply_pbr_lighting(
     lighting_input.Ba = in.anisotropy_B;
 }
 
-// emm: the environment map and the ambient's specular take the material's environment
-// reflectance where it has one; the direct lights keep `reflectance`.
-let has_environment = (in.material.flags
-    & pbr_types::STANDARD_MATERIAL_FLAGS_ENVIRONMENT_REFLECTANCE_BIT) != 0u;
-let environment_reflectance = select(reflectance, in.material.environment_reflectance, has_environment);
-var environment_input = lighting_input;
-environment_input.F0_dielectric = calculate_F0_dielectric(environment_reflectance);
-let environment_F0 = calculate_F0(output_color.rgb, metallic, environment_reflectance);
-
     // And do the same for transmissive if we need to.
     @if(STANDARD_MATERIAL_DIFFUSE_TRANSMISSION)
     var transmissive_lighting_input: lighting::LightingInput;
@@ -753,6 +744,17 @@ let environment_F0 = calculate_F0(output_color.rgb, metallic, environment_reflec
         indirect_light += irradiance_volume_light * diffuse_color * diffuse_occlusion;
         found_diffuse_indirect = true;
     }
+
+    // emm: the environment map and the ambient's specular take the material's environment
+    // reflectance where it has one; the direct lights keep `reflectance`. Here, after the light
+    // loops, so the copy is not held across them.
+    let has_environment = (in.material.flags
+        & pbr_types::STANDARD_MATERIAL_FLAGS_ENVIRONMENT_REFLECTANCE_BIT) != 0u;
+    let environment_reflectance =
+        select(reflectance, in.material.environment_reflectance, has_environment);
+    var environment_input = lighting_input;
+    environment_input.F0_dielectric = calculate_F0_dielectric(environment_reflectance);
+    let environment_F0 = calculate_F0(output_color.rgb, metallic, environment_reflectance);
 
     // Environment map light (indirect)
 @if(ENVIRONMENT_MAP) {

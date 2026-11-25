@@ -143,9 +143,9 @@ whole grazing rise.
 ## The environment reflectance
 
 `StandardMaterial::environment_reflectance: Option<Vec3>`, `None` by default: per channel what
-`LinearRgba::from(specular_tint).to_vec3() * reflectance` is for the direct lights, read by the
-environment map's and the ambient light's specular in place of it. With it set,
-`StandardMaterialFlags::ENVIRONMENT_REFLECTANCE` (bit 21,
+`LinearRgba::from(specular_tint).to_vec3() * reflectance` is for the direct lights, read in place
+of it by the environment map, its specular and its energy-compensated diffuse, and by the ambient
+light's specular. With it set, `StandardMaterialFlags::ENVIRONMENT_REFLECTANCE` (bit 21,
 `STANDARD_MATERIAL_FLAGS_ENVIRONMENT_REFLECTANCE_BIT` in `render/pbr_types.wesl`) is on, and
 `StandardMaterialUniform::environment_reflectance` holds it, or the uniform's own `reflectance`
 without it; the WESL `StandardMaterial` keeps the same field order.
