@@ -1,15 +1,16 @@
 # bevy_pbr for ExtractMeMaybe
 
 `bevy_pbr` 0.20.1 as published on crates.io (upstream bevyengine/bevy `a0577b5c`,
-`.cargo_vcs_info.json`), with eight changes for
+`.cargo_vcs_info.json`), with nine changes for
 [ExtractMeMaybe](https://github.com/smashedbanan/ExtractMeMaybe): an app can supply the ambient
 light per fragment, the main pass draws correctly at a smaller size under
 `MainPassResolutionOverride`, as an upscaler such as FSR needs, an app can stop a point or spot
 light at a plane, a point or spot light can cast from other layers than it lights, a point or
 spot light can sample a shadow map kept across frames beside its live one, which a hidden bake
 light draws through Bevy's own shadow pass, a point light can draw and sample only some faces
-of its live shadow map, a direct light's Fresnel reaches 1 at grazing for any F0 above 0, and a
-material can give the environment map and the ambient light's specular their own reflectance.
+of its live shadow map, a direct light's Fresnel reaches 1 at grazing for any F0 above 0, a
+material can give the environment map and the ambient light's specular their own reflectance, and
+a rect light shades nothing past its range.
 
 Each change is marked `emm:` in the source. Four fixes from upstream `main` are in too, as
 upstream wrote them and unmarked: [Backports from upstream main](#backports-from-upstream-main).
@@ -130,7 +131,9 @@ every face.
 where none is, as Unity's BRDF1 lights do. It is the Fresnel of every direct light's specular
 (`specular()`, `specular_anisotropy()`) and, as 1 − `fresnel()`, the share
 `transmission.wesl`'s `specular_transmissive_light` lets through; ExtractMeMaybe's water calls it
-too. Stock takes Filament's f90 = saturate(16.5 × ΣF0), which treats an F0 under 0.02 a channel as
+too, and a rect light's specular weight takes the same f90 (`rect_light()`: F0 × t2.x + (f90 −
+F0) × t2.y, where stock's F0 × t2.x + (1 − F0) × t2.y draws a grazing highlight at F0 0). Stock
+takes Filament's f90 = saturate(16.5 × ΣF0), which treats an F0 under 0.02 a channel as
 pre-baked specular occlusion and dims its grazing highlight: at F0 0.004 to 0.198 of full.
 ExtractMeMaybe's materials carry many such F0s
 ([ExtractMeMaybe#188](https://github.com/smashedbanan/ExtractMeMaybe/issues/188)). The same
@@ -139,6 +142,13 @@ factor's other uses are kept: the environment map's and the ambient light's spec
 direct highlight. Unity's deferred lights read the specular colour from an 8-bit G-buffer, so one
 under half a step (0.5/255 in gamma) draws no highlight there, where here any F0 above 0 takes the
 whole grazing rise.
+
+## The rect light's range
+
+`render/pbr_lighting.wesl`'s `rect_light()` returns no light past the light's range, beside its
+back-face return, before the LUT reads and both LTC integrals. The range falloff is already 0
+there, so nothing drawn changes. A cluster holds a light whose range's sphere meets its box, so
+without it every fragment of a cluster at a sphere's edge paid the whole rect for nothing.
 
 ## The environment reflectance
 

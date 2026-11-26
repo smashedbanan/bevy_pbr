@@ -1073,7 +1073,9 @@ fn rect_light(
     corners[3] = (*light).position + hw + hh;
 
     // Backface test
-    if dot(light_normal, P - corners[0]) <= 0.0 {
+    // emm: and none past the range, where the falloff is already 0, before the LUT reads and both
+    // integrals: the clusters hold a light by its range's sphere against their boxes.
+    if dot(light_normal, P - corners[0]) <= 0.0 || range_falloff <= 0.0 {
         return vec3<f32>(0.0);
     }
 
@@ -1101,7 +1103,10 @@ fn rect_light(
 
     // t2.x encodes the bsdf magnitude and t2.y the fresnel direction
     let F0 = mix((*input).F0_dielectric, (*input).F0_metallic, (*input).metallic);
-    let spec_weight = F0 * t2.x + (1.0 - F0) * t2.y;
+    // emm: Schlick to `fresnel()`'s f90, 1 for any F0 above 0 and 0 for none, where stock takes 1
+    // and so draws a highlight at F0 0.
+    let f90 = select(0.0, 1.0, any(F0 > vec3(0.0)));
+    let spec_weight = F0 * t2.x + (f90 - F0) * t2.y;
 
 @if(STANDARD_MATERIAL_CLEARCOAT) {
     let clearcoat_N = (*input).layers[LAYER_CLEARCOAT].N;
