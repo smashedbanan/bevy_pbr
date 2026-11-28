@@ -3604,7 +3604,12 @@ impl SpecializedMeshPipeline for MeshPipeline {
             shader_defs.push("DEFERRED_PREPASS".into());
         }
 
-        if key.contains(MeshPipelineKey::NORMAL_PREPASS) && key.msaa_samples() == 1 {
+        // emm: as SSAO above, not under a blend: a blend draws in no prepass, so the texel under
+        // it is another surface's normal.
+        if key.contains(MeshPipelineKey::NORMAL_PREPASS)
+            && key.msaa_samples() == 1
+            && depth_write_enabled
+        {
             shader_defs.push("LOAD_PREPASS_NORMALS".into());
         }
 

@@ -1,7 +1,7 @@
 # bevy_pbr for ExtractMeMaybe
 
 `bevy_pbr` 0.20.1 as published on crates.io (upstream bevyengine/bevy `a0577b5c`,
-`.cargo_vcs_info.json`), with nine changes for
+`.cargo_vcs_info.json`), with ten changes for
 [ExtractMeMaybe](https://github.com/smashedbanan/ExtractMeMaybe): an app can supply the ambient
 light per fragment, the main pass draws correctly at a smaller size under
 `MainPassResolutionOverride`, as an upscaler such as FSR needs, an app can stop a point or spot
@@ -9,8 +9,9 @@ light at a plane, a point or spot light can cast from other layers than it light
 spot light can sample a shadow map kept across frames beside its live one, which a hidden bake
 light draws through Bevy's own shadow pass, a point light can draw and sample only some faces
 of its live shadow map, a direct light's Fresnel reaches 1 at grazing for any F0 above 0, a
-material can give the environment map and the ambient light's specular their own reflectance, and
-a rect light shades nothing past its range.
+material can give the environment map and the ambient light's specular their own reflectance, a
+rect light shades nothing past its range, and a blend shades with its own normal under a normal
+prepass.
 
 Each change is marked `emm:` in the source. Four fixes from upstream `main` are in too, as
 upstream wrote them and unmarked: [Backports from upstream main](#backports-from-upstream-main).
@@ -149,6 +150,17 @@ whole grazing rise.
 back-face return, before the LUT reads and both LTC integrals. The range falloff is already 0
 there, so nothing drawn changes. A cluster holds a light whose range's sphere meets its box, so
 without it every fragment of a cluster at a sphere's edge paid the whole rect for nothing.
+
+## The blend's own normal
+
+`render/mesh.rs`'s `MeshPipeline::specialize` pushes `LOAD_PREPASS_NORMALS` only for a pipeline that
+writes depth (opaque, alpha mask, alpha to coverage), as it already does `SCREEN_SPACE_AMBIENT_OCCLUSION`.
+A blend (alpha, premultiplied, add, multiply) draws in no prepass, so under a `NormalPrepass`
+without MSAA its texel is the normal of whatever surface is behind it, which stock reads in place of
+the blend's own, normal map and all
+([ExtractMeMaybe#1169](https://github.com/smashedbanan/ExtractMeMaybe/issues/1169)). A material's
+`specialize` that removes the define, as `StandardMaterial`'s does for specular transmission, is
+untouched.
 
 ## The environment reflectance
 
