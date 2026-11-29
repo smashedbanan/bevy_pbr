@@ -262,9 +262,9 @@ These call nothing the fork changed: order-independent transparency, whose draw 
 
 ## Backports from upstream main
 
-Commits from bevyengine/bevy `main` after the 0.20 branch, each applied whole to this crate with
-`git format-patch --relative=crates/bevy_pbr` and `git am`, its upstream author kept. None needed
-a change to apply or build on 0.20.1.
+Commits from bevyengine/bevy `main` after the 0.20 branch, each applied to this crate with
+`git format-patch --relative=crates/bevy_pbr` and `git am`, its upstream author kept. Only
+bevyengine/bevy#26473 needed a change to apply (below); none needed one to build on 0.20.1.
 
 - bevyengine/bevy#25869 (`59a4d89f`): `prepare_clusters_for_gpu_clustering` updates a view's
   `ViewGpuClusteringBuffers` and `ViewClusterBindings` in place, where 0.20.1 built both anew, and
@@ -283,3 +283,12 @@ a change to apply or build on 0.20.1.
   shadow and wireframe specialisation queue a mesh whose `RenderMesh` is not ready yet for the next
   frame, where 0.20.1 skipped it, and it stayed undrawn until something else marked it again.
   smashedbanan/bevy_render carries the related bevyengine/bevy#25816.
+- bevyengine/bevy#26335 (`35d55bd7`) and bevyengine/bevy#26473 (`ea068131`): no `pow` or `sqrt`
+  of a value that rounding can push just past its range any more, which gave NaN pixels at grazing
+  view angles that bloom then spreads into white flashes. #26335 caps NdotV, NdotL and VdotH at 1
+  (forward, deferred and SSR), where 0.20.1 only floored them, and the Schlick Fresnel saturates
+  1 − VdotH; #26473 has the Fresnel take `pow5`, which takes a negative, and keeps the normal map's
+  reconstructed z, the cluster raster's light direction, the atmosphere's phase lookup and a rect
+  light's LUT lookups off negative roots. #26473's import line in `render/pbr_lighting.wesl` and
+  its two `rect_light()` LUT lookups were applied by hand, as their context differs here; its
+  `bevy_render::maths::pow5` is in smashedbanan/bevy_render.
