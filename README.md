@@ -1,7 +1,7 @@
 # bevy_pbr for ExtractMeMaybe
 
 `bevy_pbr` 0.20.1 as published on crates.io (upstream bevyengine/bevy `a0577b5c`,
-`.cargo_vcs_info.json`), with ten changes for
+`.cargo_vcs_info.json`), with eleven changes for
 [ExtractMeMaybe](https://github.com/smashedbanan/ExtractMeMaybe): an app can supply the ambient
 light per fragment, the main pass draws correctly at a smaller size under
 `MainPassResolutionOverride`, as an upscaler such as FSR needs, an app can stop a point or spot
@@ -10,8 +10,8 @@ spot light can sample a shadow map kept across frames beside its live one, which
 light draws through Bevy's own shadow pass, a point light can draw and sample only some faces
 of its live shadow map, a direct light's Fresnel reaches 1 at grazing for any F0 above 0, a
 material can give the environment map and the ambient light's specular their own reflectance, a
-rect light shades nothing past its range, and a blend shades with its own normal under a normal
-prepass.
+rect light shades nothing past its range, a blend shades with its own normal under a normal
+prepass, and a material can carry a polygon offset, slope and constant, apart from its sort.
 
 Each change is marked `emm:` in the source. Four fixes from upstream `main` are in too, as
 upstream wrote them and unmarked: [Backports from upstream main](#backports-from-upstream-main).
@@ -183,6 +183,20 @@ Deferred rendering and screen-space reflections keep the material's own F0: the 
 leave the bit out, and `ssr.wesl` reads `reflectance`. The clearcoat layer and the transmitted
 light (the ambient at F0 0, the environment light at F0 1) are as they were. A shader that writes
 its own `reflectance` into a `PbrInput` is untouched unless its material sets the field.
+
+## The polygon offset
+
+`StandardMaterial::polygon_offset: Vec2`, `(slope_scale, constant)`, zero by default, as a
+material's `Offset` does in Unity: a surface laid on another at the same depth, such as a decal
+cut into a wall's own triangles, draws over it without fighting. `specialize` sets the pipeline's
+`DepthBiasState::slope_scale` to it, and adds its constant, truncated to an `i32`, to the one
+`depth_bias` gives, in every pass the material draws in, shadow and prepass passes included.
+Positive draws closer to the camera. It does not move the material in the transparent sort, as
+`depth_bias` does in metres.
+
+`StandardMaterialKey` grows from 64 to 128 bits to hold it: the slope scale's `f32` bits at 64,
+the constant at 96. `depth_bias` goes into the key through a `u32`, as an `i32`'s sign would fill
+the bits above it.
 
 ## The main pass at a smaller size
 
