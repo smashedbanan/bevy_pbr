@@ -13,7 +13,7 @@ material can give the environment map and the ambient light's specular their own
 rect light shades nothing past its range, a blend shades with its own normal under a normal
 prepass, and a material can carry a polygon offset, slope and constant, apart from its sort.
 
-Each change is marked `emm:` in the source. Four fixes from upstream `main` are in too, as
+Each change is marked `emm:` in the source. Six fixes from upstream `main` are in too, as
 upstream wrote them and unmarked: [Backports from upstream main](#backports-from-upstream-main).
 
 ## The ambient hook
