@@ -709,6 +709,15 @@ pub struct StandardMaterial {
     /// [z-fighting]: https://en.wikipedia.org/wiki/Z-fighting
     pub depth_bias: f32,
 
+    /// emm: a polygon offset, `(slope_scale, constant)`: the pipeline's
+    /// `wgpu::DepthBiasState::slope_scale`, and a constant added to `depth_bias`'s, in every pass
+    /// that draws the material, without moving it in the transparent sort as `depth_bias` does.
+    ///
+    /// Positive values draw it closer to the camera. The constant is truncated to an `i32`.
+    ///
+    /// Defaults to `Vec2::ZERO`.
+    pub polygon_offset: Vec2,
+
     /// The depth map used for [parallax mapping].
     ///
     /// It is a grayscale image where white represents bottom and black the top.
@@ -950,6 +959,7 @@ impl Default for StandardMaterial {
             fog_enabled: true,
             alpha_mode: AlphaMode::Opaque,
             depth_bias: 0.0,
+            polygon_offset: Vec2::ZERO,
             depth_map: None,
             parallax_depth_scale: 0.1,
             max_parallax_layer_count: 16.0,
@@ -1276,10 +1286,11 @@ impl AsBindGroupShaderType<StandardMaterialUniform> for StandardMaterial {
 }
 
 bitflags! {
-    /// The pipeline key for `StandardMaterial`, packed into 64 bits.
+    /// The pipeline key for `StandardMaterial`, packed into 128 bits.
+    // emm: 128 bits, where 64 held the flags and `depth_bias`, for `polygon_offset` above them.
     #[repr(C)]
     #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-    pub struct StandardMaterialKey: u64 {
+    pub struct StandardMaterialKey: u128 {
         const CULL_FRONT               = 0x000001;
         const CULL_BACK                = 0x000002;
         const NORMAL_MAP               = 0x000004;
@@ -1304,10 +1315,18 @@ bitflags! {
         const SPECULAR_UV              = 0x200000;
         const SPECULAR_TINT_UV         = 0x400000;
         const DEPTH_BIAS               = 0xffffffff_00000000;
+        // emm: `polygon_offset`'s slope scale as `f32` bits, and its constant as an `i32`.
+        const POLYGON_OFFSET_SLOPE     =
+            0xffffffff << STANDARD_MATERIAL_KEY_POLYGON_OFFSET_SLOPE_SHIFT;
+        const POLYGON_OFFSET_CONSTANT  =
+            0xffffffff << STANDARD_MATERIAL_KEY_POLYGON_OFFSET_CONSTANT_SHIFT;
     }
 }
 
 const STANDARD_MATERIAL_KEY_DEPTH_BIAS_SHIFT: u64 = 32;
+// emm: `polygon_offset`'s fields.
+const STANDARD_MATERIAL_KEY_POLYGON_OFFSET_SLOPE_SHIFT: u64 = 64;
+const STANDARD_MATERIAL_KEY_POLYGON_OFFSET_CONSTANT_SHIFT: u64 = 96;
 
 impl From<&StandardMaterial> for StandardMaterialKey {
     fn from(material: &StandardMaterial) -> Self {
@@ -1433,7 +1452,15 @@ impl From<&StandardMaterial> for StandardMaterialKey {
         key.insert(StandardMaterialKey::from_bits_retain(
             // Casting to i32 first to ensure the full i32 range is preserved.
             // (wgpu expects the depth_bias as an i32 when this is extracted in a later step)
-            (material.depth_bias as i32 as u64) << STANDARD_MATERIAL_KEY_DEPTH_BIAS_SHIFT,
+            // emm: through u32, as an i32's sign would fill `polygon_offset`'s bits.
+            (material.depth_bias as i32 as u32 as u128) << STANDARD_MATERIAL_KEY_DEPTH_BIAS_SHIFT,
+        ));
+        // emm: `polygon_offset`; + 0.0 keys a -0.0 slope, which draws the same, as 0.0.
+        key.insert(StandardMaterialKey::from_bits_retain(
+            (((material.polygon_offset.x + 0.0).to_bits() as u128)
+                << STANDARD_MATERIAL_KEY_POLYGON_OFFSET_SLOPE_SHIFT)
+                | ((material.polygon_offset.y as i32 as u32 as u128)
+                    << STANDARD_MATERIAL_KEY_POLYGON_OFFSET_CONSTANT_SHIFT),
         ));
         key
     }
@@ -1644,8 +1671,13 @@ impl Material for StandardMaterial {
             *label = format!("pbr_{}", *label).into();
         }
         if let Some(depth_stencil) = descriptor.depth_stencil.as_mut() {
-            depth_stencil.bias.constant =
-                (key.bind_group_data.bits() >> STANDARD_MATERIAL_KEY_DEPTH_BIAS_SHIFT) as i32;
+            let bits = key.bind_group_data.bits();
+            depth_stencil.bias.constant = (bits >> STANDARD_MATERIAL_KEY_DEPTH_BIAS_SHIFT) as i32;
+            // emm: `polygon_offset`.
+            let constant = (bits >> STANDARD_MATERIAL_KEY_POLYGON_OFFSET_CONSTANT_SHIFT) as i32;
+            depth_stencil.bias.constant = depth_stencil.bias.constant.saturating_add(constant);
+            depth_stencil.bias.slope_scale =
+                f32::from_bits((bits >> STANDARD_MATERIAL_KEY_POLYGON_OFFSET_SLOPE_SHIFT) as u32);
         }
         Ok(())
     }
