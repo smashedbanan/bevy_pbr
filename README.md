@@ -13,7 +13,7 @@ material can give the environment map and the ambient light's specular their own
 rect light shades nothing past its range, a blend shades with its own normal under a normal
 prepass, and a material can carry a polygon offset, slope and constant, apart from its sort.
 
-Each change is marked `emm:` in the source. Six fixes from upstream `main` are in too, as
+Each change is marked `emm:` in the source. Seven fixes from upstream `main` are in too, as
 upstream wrote them and unmarked: [Backports from upstream main](#backports-from-upstream-main).
 
 ## The ambient hook
@@ -306,3 +306,9 @@ bevyengine/bevy#26473 needed a change to apply (below); none needed one to build
   light's LUT lookups off negative roots. #26473's import line in `render/pbr_lighting.wesl` and
   its two `rect_light()` LUT lookups were applied by hand, as their context differs here; its
   `bevy_render::maths::pow5` is in smashedbanan/bevy_render.
+- bevyengine/bevy#25708 (`a4caf9f0`, as its 0.20 backport bevyengine/bevy#27126 has it, not merged
+  upstream yet): `refresh_mesh_sort_keys` moves a retained `Transparent3d` or `Transmissive3d`
+  item's sort centre when its mesh moves. 0.20.1 set it only when the item was queued, so a blended
+  mesh that moved in view kept sorting from where it was queued. bevyengine/bevy#26371, an earlier
+  fix, is not taken: it specialises every moving mesh again every frame. The other half,
+  `DirtySortKeys` and `SortedRenderPhase::get_main_mut`, is in smashedbanan/bevy_render.
