@@ -209,7 +209,6 @@ impl Plugin for MeshRenderPlugin {
                     (
                         extract_skins,
                         extract_morphs,
-                        extract_dirty_sort_keys::<Mesh3d>,
                         gpu_preprocessing::clear_batched_gpu_instance_buffers::<MeshPipeline>
                             .before(MeshExtractionSystems),
                     ),
@@ -305,7 +304,11 @@ impl Plugin for MeshRenderPlugin {
                     .init_gpu_resource::<no_gpu_preprocessing::BatchedInstanceBuffer<MeshUniform>>()
                     .add_systems(
                         ExtractSchedule,
-                        extract_meshes_for_cpu_building.in_set(MeshExtractionSystems),
+                        // emm: `collect_meshes_for_gpu_building` does this for the GPU path.
+                        (
+                            extract_meshes_for_cpu_building.in_set(MeshExtractionSystems),
+                            extract_dirty_sort_keys::<Mesh3d>,
+                        ),
                     )
                     .add_systems(
                         Render,
@@ -2511,6 +2514,7 @@ pub fn collect_meshes_for_gpu_building(
     morph_indices: Res<MorphIndices>,
     frame_count: Res<FrameCount>,
     mut meshes_to_reextract_next_frame: ResMut<MeshesToReextractNextFrame>,
+    mut dirty_sort_keys: ResMut<DirtySortKeys>,
 ) {
     let RenderMeshInstances::GpuBuilding(render_mesh_instances) =
         render_mesh_instances.into_inner()
@@ -2520,6 +2524,28 @@ pub fn collect_meshes_for_gpu_building(
 
     // We're going to rebuild `meshes_to_reextract_next_frame`.
     meshes_to_reextract_next_frame.clear();
+
+    // emm: a mesh that moved is in these queues, as are meshes changed in other ways, whose sort
+    // center is only set to what it is. Upstream finds the moved ones with a scan of its own over
+    // every mesh every frame (`extract_dirty_sort_keys`).
+    for queue in render_mesh_instance_queues.iter_mut() {
+        match queue {
+            RenderMeshInstanceGpuQueue::None => {}
+            RenderMeshInstanceGpuQueue::CpuCulling { changed, .. } => {
+                dirty_sort_keys.extend(changed.iter().map(|(entity, _)| *entity));
+            }
+            RenderMeshInstanceGpuQueue::GpuCulling {
+                changed_cpu_culling,
+                changed_gpu_culling,
+                ..
+            } => dirty_sort_keys.extend(
+                changed_cpu_culling
+                    .iter()
+                    .chain(changed_gpu_culling.iter())
+                    .map(|(entity, ..)| *entity),
+            ),
+        }
+    }
 
     // Collect render mesh instances. Build up the uniform buffer.
     let BatchedInstanceBuffers {

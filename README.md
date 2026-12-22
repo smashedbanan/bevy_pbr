@@ -311,4 +311,7 @@ bevyengine/bevy#26473 needed a change to apply (below); none needed one to build
   item's sort centre when its mesh moves. 0.20.1 set it only when the item was queued, so a blended
   mesh that moved in view kept sorting from where it was queued. bevyengine/bevy#26371, an earlier
   fix, is not taken: it specialises every moving mesh again every frame. The other half,
-  `DirtySortKeys` and `SortedRenderPhase::get_main_mut`, is in smashedbanan/bevy_render.
+  `DirtySortKeys` and `SortedRenderPhase::get_main_mut`, is in smashedbanan/bevy_render. One change
+  of ours on top, marked `emm:`: `collect_meshes_for_gpu_building` lists the moved meshes from the
+  queues extraction already filled, where upstream scans every mesh for them each frame. Only
+  without GPU mesh uniform building does upstream's scan still run.
