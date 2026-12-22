@@ -278,7 +278,7 @@ These call nothing the fork changed: order-independent transparency, whose draw 
 
 Commits from bevyengine/bevy `main` after the 0.20 branch, each applied to this crate with
 `git format-patch --relative=crates/bevy_pbr` and `git am`, its upstream author kept. Only
-bevyengine/bevy#26473 needed a change to apply (below); none needed one to build on 0.20.1.
+bevyengine/bevy#26473 and bevyengine/bevy#25708 needed a change for 0.20.1 (below).
 
 - bevyengine/bevy#25869 (`59a4d89f`): `prepare_clusters_for_gpu_clustering` updates a view's
   `ViewGpuClusteringBuffers` and `ViewClusterBindings` in place, where 0.20.1 built both anew, and
@@ -311,7 +311,10 @@ bevyengine/bevy#26473 needed a change to apply (below); none needed one to build
   item's sort centre when its mesh moves. 0.20.1 set it only when the item was queued, so a blended
   mesh that moved in view kept sorting from where it was queued. bevyengine/bevy#26371, an earlier
   fix, is not taken: it specialises every moving mesh again every frame. The other half,
-  `DirtySortKeys` and `SortedRenderPhase::get_main_mut`, is in smashedbanan/bevy_render. One change
+  `DirtySortKeys` and `SortedRenderPhase::get_main_mut`, is in smashedbanan/bevy_render, with the
+  `impl_atomic_pod` line from bevyengine/bevy#26020 that the backport's trailing commas in
+  `render/mesh.rs` need to build. The backport differs from `main` in those commas and in its
+  imports. Its `bevy_sprite_render` half is not taken. One change
   of ours on top, marked `emm:`: `collect_meshes_for_gpu_building` lists the moved meshes from the
   queues extraction already filled, where upstream scans every mesh for them each frame. Only
   without GPU mesh uniform building does upstream's scan still run.
