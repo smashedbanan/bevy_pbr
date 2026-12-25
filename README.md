@@ -318,3 +318,9 @@ bevyengine/bevy#26473 and bevyengine/bevy#25708 needed a change for 0.20.1 (belo
   of ours on top, marked `emm:`: `collect_meshes_for_gpu_building` lists the moved meshes from the
   queues extraction already filled, where upstream scans every mesh for them each frame. Only
   without GPU mesh uniform building does upstream's scan still run.
+- bevyengine/bevy#26095 (`9f671713`, without its `bevy_render` half): `prepare_preprocess_bind_groups`
+  clears `BinUnpackingBindGroups` and `UniformAllocationBindGroups` before it fills them. 0.20.1
+  never removed an entry, so every shadow view of a light that went kept its GPU buffers, and wgpu's
+  per-pass trackers grew with them: Streets fell from 63 to 50 FPS over four rounds of one route as
+  ExtractMeMaybe's lamps baked their shadows, and holds 63 with this. The half not taken has
+  `clear_scene_unpacking_buffers` drop the jobs of views no longer prepared.
